@@ -29,3 +29,7 @@ CLAUDE.md
 .mycelium/
 # source layers for the cloud animation (webp copies are what ships)
 cloud-layers/
+# full-size source photos for the hero (colorado.webp is what ships); the camera original has GPS in it
+gmailed.jpeg
+minhmountain.jpg
+originalimage.jpg

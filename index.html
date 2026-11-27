@@ -9,7 +9,7 @@
 <link rel="icon" href="headshot.webp">
 <link rel="preload" href="project.json" as="fetch" crossorigin fetchpriority="high">
 <script src="boil-player.js" defer fetchpriority="high"></script>
-<link rel="preload" as="image" href="still.webp" fetchpriority="high">
+<link rel="preload" as="image" href="colorado.webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
@@ -64,24 +64,26 @@
   .sky { position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: -2; overflow: hidden; background: var(--bg); container-type: size; }
   /* --focus: the part of the photo that must stay visible when the screen crops it (x% y%) */
   .sky > img, .sky > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 42%); }
-  .sky .blur { filter: blur(12px) saturate(1.05); transform: scale(1.08); opacity: 0; will-change: opacity; }
-  /* The photo split into layers (sky, clouds, mountains, fog). The stage covers the screen like
-     object-fit: cover with the same 50% 42% focus, so every layer stays pixel aligned. */
-  .sky-stage {
-    --sw: max(100cqw, calc(100cqh * 1672 / 941));
-    --sh: calc(var(--sw) * 941 / 1672);
-    position: absolute; width: var(--sw); height: var(--sh);
-    left: calc((100cqw - var(--sw)) * .5);
-    top: calc((100cqh - var(--sh)) * .42);
+  /* Framing of the photo. Open the page with ?frame to drag/zoom it and copy new values here.
+     --focus: which part stays on screen when it's cropped (x% y%). --zoom: 1 = just fills the screen. */
+  /* zoomed from the left edge so the person lands on the right third line, clear of the name */
+  .sky { --focus: 0% 30%; --zoom: 1.23; }
+  /* tall/narrow screens (phones): too narrow for that, so just keep the person in the middle */
+  @media (max-aspect-ratio: 4/3) { .sky { --focus: 56% 40%; --zoom: 1; } }
+  #sky-photo { transform: scale(var(--zoom)); transform-origin: var(--focus); }
+  /* framing tool (only with ?frame in the address) */
+  .framer-pad { position: fixed; inset: 0; z-index: 50; cursor: grab; touch-action: none; }
+  .framer-pad.drag { cursor: grabbing; }
+  .framer {
+    position: fixed; left: 16px; bottom: 16px; z-index: 51; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 12px; font: 13px/1.3 ui-monospace, Consolas, monospace; color: var(--ink);
+    background: rgba(13, 15, 23, .82); border: 1px solid rgba(251, 243, 228, .2); max-width: calc(100vw - 32px);
   }
-  .sky-stage > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
-  /* fog.webp is the photo's full size (clear above the fog), so it lines up like the other layers */
-  .sky-stage > .sky-fog { opacity: .6; will-change: transform; }
-  /* the original photo sits on top until every cloud has loaded, then fades away */
-  .sky-still { transition: opacity 1.2s ease; }
-  .sky-still.gone { opacity: 0; }
-  .sky-clouds { position: absolute; inset: 0; overflow: hidden; }
-  .sky-clouds canvas { position: absolute; will-change: transform; }
+  .framer b { font-weight: 600; color: var(--peach); }
+  .framer button { font: inherit; color: inherit; background: rgba(251, 243, 228, .1); border: 1px solid rgba(251, 243, 228, .25); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .framer button:hover { background: rgba(251, 243, 228, .2); }
+  .framer.off ~ .framer-pad, .framer-pad.off { display: none; }
+  .sky .blur { filter: blur(12px) saturate(1.05); transform: scale(1.08); opacity: 0; will-change: opacity; }
   .sky-dim { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: linear-gradient(180deg, rgba(0, 13, 21, .62), rgba(11, 13, 21, .72) 60%, rgba(11, 13, 21, .82)); }
 
   /* ---------- nav: links split to either side of the name ---------- */
@@ -389,15 +391,8 @@
 <body>
 
 <div class="sky" aria-hidden="true">
-  <div class="sky-stage">
-    <img data-src="sky.webp" alt="">
-    <div class="sky-clouds" id="sky-clouds"></div>
-    <img data-src="mountains.webp" alt="">
-    <div class="sky-clouds" id="sky-clouds-front"></div>
-    <img class="sky-fog" id="sky-fog" data-src="fog.webp" alt="">
-    <img class="sky-still" id="sky-still" src="still.webp" alt="" fetchpriority="high">
-  </div>
-  <img class="blur" src="still.webp" alt="">
+  <img id="sky-photo" src="colorado.webp" alt="" fetchpriority="high">
+  <img class="blur" src="colorado.webp" alt="">
   <div class="sky-dim" id="sky-dim"></div>
 </div>
 
@@ -702,89 +697,6 @@
   // Click the docked name to go back to the top.
   wrap.addEventListener('click', () => { if (wrap.classList.contains('docked')) scrollTo({ top: 0, behavior: 'smooth' }); });
 
-  // Drifting clouds. Each cloud sprite starts where it sits in the photo, so once everything has
-  // loaded the still photo can fade out without a visible swap. If anything fails, the still stays.
-  {
-    const W = 1672, H = 941; // the photo's size; sprite positions are in these pixels
-    const box = document.getElementById('sky-clouds');
-    const front = document.getElementById('sky-clouds-front'); // clouds that pass in front of the peaks
-    const fog = document.getElementById('sky-fog');
-    const still = document.getElementById('sky-still');
-    const layers = [...document.querySelectorAll('.sky-stage > img:not(.sky-still)')];
-    const ready = img => img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; });
-    // the layers only start downloading once the still is in, so the hero paints as fast as before
-    const stillIn = still.complete ? Promise.resolve() : new Promise(ok => { still.onload = still.onerror = ok; });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      stillIn
-        .then(() => { layers.forEach(img => { img.src = img.dataset.src; }); return fetch('clouds/sprites.json'); })
-        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(sprites => Promise.all([...sprites.map(s => {
-          const img = new Image();
-          img.src = 'clouds/' + s.f;
-          // each cloud is drawn into a canvas: same pixels, but browsers never count a canvas as the
-          // page's main image, so clouds arriving late don't make the page look slow in speed tests
-          const el = document.createElement('canvas');
-          el.width = s.w; el.height = s.h;
-          el.style.left = (s.x / W * 100) + '%';
-          el.style.top = (s.y / H * 100) + '%';
-          el.style.width = (s.w / W * 100) + '%';
-          // speed in photo pixels per second: higher clouds move faster, front ones a bit faster still
-          const speed = (2.2 + 7 * Math.max(0, 1 - s.y / 450) + Math.random() * 1.2) * (s.front ? 1.3 : 1) * 2;
-          return ready(img).then(() => {
-            el.getContext('2d').drawImage(img, 0, 0);
-            return { el, x: s.x, y: s.y, w: s.w, off: 0, speed, front: s.front };
-          });
-        }), ...layers.map(ready)]))
-        .then(all => {
-          const clouds = all.slice(0, all.length - layers.length);
-          clouds.forEach(c => (c.front ? front : box).appendChild(c.el));
-          let last = performance.now(), t = 0, lastSnap = -1e9;
-          // The blurred copy that fades in on scroll is redrawn from the live layers, so it shows the
-          // clouds where they are now instead of jumping back to where they started. scene() still
-          // sets the opacity on the original blur image; we copy it across each frame.
-          const [skyImg, mtnImg] = layers; // page order: sky, mountains, fog
-          const blurImg = document.querySelector('.sky .blur');
-          const blurLive = document.createElement('canvas');
-          blurLive.width = W; blurLive.height = H; blurLive.className = 'blur';
-          const g = blurLive.getContext('2d');
-          const fogAlpha = parseFloat(getComputedStyle(fog).opacity);
-          const snap = () => {
-            g.drawImage(skyImg, 0, 0, W, H);
-            for (const c of clouds) if (!c.front) g.drawImage(c.el, c.x + c.off, c.y);
-            g.drawImage(mtnImg, 0, 0, W, H);
-            for (const c of clouds) if (c.front) g.drawImage(c.el, c.x + c.off, c.y);
-            g.globalAlpha = fogAlpha; g.drawImage(fog, Math.sin(t * 0.12) * 10, 0, W, H); g.globalAlpha = 1;
-          };
-          snap();
-          blurLive.style.opacity = blurImg.style.opacity;
-          blurImg.after(blurLive);
-          blurImg.style.display = 'none';
-          const tick = now => {
-            const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; t += dt;
-            for (const c of clouds) {
-              c.off += c.speed * dt;
-              // once a cloud has fully left on the right, bring it back in from the left
-              if (c.x + c.off > W) c.off -= W + c.w;
-            }
-            // skip drawing while the tab is hidden or the blur already covers the sky
-            if (!document.hidden && scrollY <= innerHeight * 0.95) {
-              const scale = box.clientWidth / W; // photo pixels to screen pixels
-              for (const c of clouds) c.el.style.transform = `translateX(${c.off * scale}px)`;
-              // the valley fog sways a little instead of travelling
-              fog.style.transform = `translateX(${Math.sin(t * 0.12) * 10 * scale}px)`;
-              // while the blur is showing at all, keep it in step with the clouds a few times a second
-              if (+blurImg.style.opacity > 0 && now - lastSnap > 150) { snap(); lastSnap = now; }
-            }
-            if (blurLive.style.opacity !== blurImg.style.opacity) blurLive.style.opacity = blurImg.style.opacity;
-            requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-          requestAnimationFrame(() => still.classList.add('gone'));
-        })
-        .catch(() => {});
-    }
-  }
-
   // Fade sections up as they come into view.
   const reveals = document.querySelectorAll('.reveal');
   if (!('IntersectionObserver' in window)) reveals.forEach(el => el.classList.add('in'));
@@ -981,6 +893,67 @@
   go(0);
   // Re-center once fonts load, since titles change slide heights.
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => place());
+})();
+</script>
+<script>
+// Framing tool: add ?frame to the address. Drag to move the photo, scroll (or the +/- buttons) to
+// zoom, then Copy and paste the line over the `.sky { --focus ... }` rule in the <style> above.
+// Arrow keys nudge 0.5% (shift: 5%). Your framing is kept while you refresh, until you press Reset.
+(() => {
+  if (!new URLSearchParams(location.search).has('frame')) return;
+  const sky = document.querySelector('.sky');
+  const css = getComputedStyle(sky);
+  const KEY = 'sky-framing';
+  let [x, y] = css.getPropertyValue('--focus').trim().split(/\s+/).map(parseFloat);
+  let z = parseFloat(css.getPropertyValue('--zoom')) || 1;
+  const start = { x, y, z };
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) ({ x, y, z } = v); } catch {}
+  const pad = document.createElement('div'); pad.className = 'framer-pad';
+  const ui = document.createElement('div'); ui.className = 'framer';
+  ui.innerHTML = '<span>framing</span><b id="fr-v"></b><button data-a="out">-</button><button data-a="in">+</button>' +
+    '<button data-a="copy">Copy</button><button data-a="reset">Reset</button><button data-a="hide">Hide</button>';
+  document.body.append(pad, ui);
+  const val = ui.querySelector('#fr-v');
+  const r1 = n => Math.round(n * 10) / 10;
+  const line = () => `.sky { --focus: ${r1(x)}% ${r1(y)}%; --zoom: ${Math.round(z * 100) / 100}; }`;
+  const apply = () => {
+    x = Math.min(100, Math.max(0, x)); y = Math.min(100, Math.max(0, y)); z = Math.min(3, Math.max(1, z));
+    sky.style.setProperty('--focus', `${x}% ${y}%`); sky.style.setProperty('--zoom', z);
+    val.textContent = `${r1(x)}% ${r1(y)}%  zoom ${z.toFixed(2)}`;
+    try { localStorage.setItem(KEY, JSON.stringify({ x, y, z })); } catch {}
+  };
+  apply();
+  // dragging moves the photo with your hand: drag right to see more of the left side
+  let drag = null;
+  pad.addEventListener('pointerdown', e => { drag = { px: e.clientX, py: e.clientY, x, y }; pad.setPointerCapture(e.pointerId); pad.classList.add('drag'); });
+  pad.addEventListener('pointermove', e => {
+    if (!drag) return;
+    x = drag.x - (e.clientX - drag.px) / innerWidth * 100 / z;
+    y = drag.y - (e.clientY - drag.py) / innerHeight * 100 / z;
+    apply();
+  });
+  const end = () => { drag = null; pad.classList.remove('drag'); };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+  pad.addEventListener('wheel', e => { e.preventDefault(); z *= Math.exp(-e.deltaY * 0.0015); apply(); }, { passive: false });
+  addEventListener('keydown', e => {
+    if (ui.classList.contains('off')) return;
+    const st = e.shiftKey ? 5 : 0.5, k = e.key;
+    if (k === 'ArrowLeft') x -= st; else if (k === 'ArrowRight') x += st;
+    else if (k === 'ArrowUp') y -= st; else if (k === 'ArrowDown') y += st; else return;
+    e.preventDefault(); apply();
+  });
+  ui.addEventListener('click', e => {
+    const a = e.target.dataset.a; if (!a) return;
+    if (a === 'in') z *= 1.05;
+    if (a === 'out') z /= 1.05;
+    if (a === 'reset') { ({ x, y, z } = start); try { localStorage.removeItem(KEY); } catch {} }
+    if (a === 'copy') {
+      const done = () => { e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1200); };
+      navigator.clipboard ? navigator.clipboard.writeText(line()).then(done, () => prompt('Copy this:', line())) : prompt('Copy this:', line());
+    }
+    if (a === 'hide') { pad.classList.toggle('off'); e.target.textContent = pad.classList.contains('off') ? 'Edit' : 'Hide'; }
+    apply();
+  });
 })();
 </script>
 </body>
