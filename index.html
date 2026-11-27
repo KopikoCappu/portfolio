@@ -67,7 +67,7 @@
   /* Framing of the photo. Open the page with ?frame to drag/zoom it and copy new values here.
      --focus: which part stays on screen when it's cropped (x% y%). --zoom: 1 = just fills the screen. */
   /* zoomed from the left edge so the person lands on the right third line, clear of the name */
-  .sky { --focus: 0% 30%; --zoom: 1.23; }
+  .sky { --focus: 0% 30%; --zoom: 1.18; }
   /* tall/narrow screens (phones): too narrow for that, so just keep the person in the middle */
   @media (max-aspect-ratio: 4/3) { .sky { --focus: 56% 40%; --zoom: 1; } }
   #sky-photo { transform: scale(var(--zoom)); transform-origin: var(--focus); }
@@ -83,7 +83,9 @@
   .framer button { font: inherit; color: inherit; background: rgba(251, 243, 228, .1); border: 1px solid rgba(251, 243, 228, .25); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
   .framer button:hover { background: rgba(251, 243, 228, .2); }
   .framer.off ~ .framer-pad, .framer-pad.off { display: none; }
-  .sky .blur { filter: blur(12px) saturate(1.05); transform: scale(1.08); opacity: 0; will-change: opacity; }
+  /* The blur is a layer over the photo that blurs whatever is behind it, not a second copy of the
+     photo, so the picture can't shift or jump as it fades in. */
+  .sky .blur { position: absolute; inset: 0; -webkit-backdrop-filter: blur(12px) saturate(1.05); backdrop-filter: blur(12px) saturate(1.05); opacity: 0; will-change: opacity; }
   .sky-dim { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: linear-gradient(180deg, rgba(0, 13, 21, .62), rgba(11, 13, 21, .72) 60%, rgba(11, 13, 21, .82)); }
 
   /* ---------- nav: links split to either side of the name ---------- */
@@ -130,11 +132,6 @@
     top: var(--corner-top); left: var(--pad);
     width: calc(100% - 2 * var(--pad)); height: calc(100% - var(--corner-top) - var(--corner-bottom));
     filter: drop-shadow(0 2px 3px rgba(40, 18, 24, .45)) drop-shadow(0 6px 24px rgba(30, 14, 22, .5));
-  }
-  .name-note {
-    position: absolute; right: -14%; top: 4%; margin: 0; display: flex; gap: 6px; align-items: flex-start;
-    font-size: 30px; color: var(--ink); transform: rotate(4deg); white-space: nowrap; pointer-events: none;
-    text-shadow: 0 1px 2px rgba(40, 18, 24, .5), 0 2px 14px rgba(30, 14, 22, .55);
   }
   .scroll-cue {
     position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
@@ -224,7 +221,7 @@
   .arrow svg { width: 22px; height: 22px; }
 
   .strip {
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px;
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px;
     width: var(--slide-w); margin: clamp(16px, 4vh, 64px) auto 0;
   }
   .strip button {
@@ -330,15 +327,13 @@
   /* ---------- smaller screens ---------- */
   @media (max-width: 900px) {
     :root { --gutter: 9vw; }
-    .name-note { right: 0; left: 0; top: 100%; justify-content: center; transform: rotate(-2deg); margin-top: 6px; font-size: 26px; white-space: normal; text-align: center; }
-    .name-note svg { display: none; }
     .slide { grid-template-columns: minmax(0, 1fr); row-gap: 28px; align-items: start; }
     .p-media, .p-body { grid-column: 1; }
     .p-media { border-radius: 18px; }
     /* arrows move under the slide on narrow screens */
     .arrow { position: static; margin: 0; width: 48px; height: 48px; }
     .arrows { display: flex; gap: 10px; width: var(--slide-w); margin: 28px auto 0; }
-    .strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 36px; }
+    .strip { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 36px; }
     .strip button { padding-top: 0; height: 12px; }
     .strip .n, .strip .t { display: none; }
     .about-grid { grid-template-columns: minmax(0, 1fr); }
@@ -392,7 +387,7 @@
 
 <div class="sky" aria-hidden="true">
   <img id="sky-photo" src="colorado.webp" alt="" fetchpriority="high">
-  <img class="blur" src="colorado.webp" alt="">
+  <div class="blur"></div>
   <div class="sky-dim" id="sky-dim"></div>
 </div>
 
@@ -411,10 +406,6 @@
     <h1 class="sr-only">Minh Tran</h1>
     <div class="name-wrap" id="name-wrap">
       <canvas class="name" data-boil="project.json" data-boil-corners=".frame" aria-label="Minh Tran, handwritten"></canvas>
-      <p class="name-note hand" id="name-note" aria-hidden="true">
-        <svg width="46" height="30" viewBox="0 0 46 30"><path d="M42 6 C 30 4, 16 10, 6 24 M6 24 L 8 13 M6 24 L 17 21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
-        <span>hand drawn using custom built <br> open source animation program</span>
-      </p>
     </div>
     <a class="scroll-cue" id="scroll-cue" href="#work" aria-label="Scroll to projects">Work<span aria-hidden="true"></span></a>
   </div>
@@ -429,7 +420,7 @@
         <p class="hand" aria-hidden="true">swipe, drag, or click through</p>
       </div>
       <div class="arrows-head">
-        <span class="count" id="count" aria-live="polite"><b>01</b> / 06</span>
+        <span class="count" id="count" aria-live="polite"><b>01</b> / 07</span>
       </div>
     </div>
 
@@ -437,7 +428,19 @@
       <div class="viewport" id="viewport">
         <div class="track" id="track">
 
-          <article class="slide" aria-roledescription="slide" aria-label="1 of 6: Mocean">
+          <article class="slide" aria-roledescription="slide" aria-label="1 of 7: Pufferfish">
+            <div class="p-media">
+              <img src="pufferfish.webp" alt="Pufferfish's application board: an offer email from Airbnb moves its card into the Offer column on its own (sample data)" loading="lazy" decoding="async"><video muted loop playsinline preload="none"><source src="pufferfish.mp4" type="video/mp4"></video>
+            </div>
+            <div class="p-body">
+              <h3>Pufferfish</h3>
+              <p class="hand">24 users in its first 3 weeks</p>
+              <p class="p-desc">Reads your Gmail or Outlook (read-only) and keeps a job-application board that updates itself: an interview invite or an offer moves the card on its own. A free keyword check skips everything else, so most mail never reaches a model. Built solo, with paying users.</p>
+              <ul class="tags" aria-label="Built with"><li>Next.js</li><li>TypeScript</li><li>Firestore</li><li>Cloud Run</li><li>Claude API</li><li>Stripe</li></ul>
+              <a class="p-link" href="https://pufferfish.work" target="_blank" rel="noopener">pufferfish.work <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 10 L10 4 M5 4 H10 V9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
+            </div>
+          </article>
+          <article class="slide" aria-roledescription="slide" aria-label="2 of 7: Mocean">
             <div class="p-media">
               <img src="mocean.webp" alt="Mocean, a frame-by-frame animation editor, drawing over a sea otter video" loading="lazy" decoding="async"><video muted loop playsinline preload="none"><source src="mocean.mp4" type="video/mp4"></video>
             </div>
@@ -450,7 +453,7 @@
             </div>
           </article>
 
-          <article class="slide" aria-roledescription="slide" aria-label="2 of 6: Pod">
+          <article class="slide" aria-roledescription="slide" aria-label="3 of 7: Pod">
             <div class="p-media">
               <img src="pod.webp" alt="Pod app screens: a live map of friends, a plan with RSVPs, and a weekly schedule" loading="lazy" decoding="async">
             </div>
@@ -463,7 +466,7 @@
             </div>
           </article>
 
-          <article class="slide" aria-roledescription="slide" aria-label="3 of 6: InkBuddy">
+          <article class="slide" aria-roledescription="slide" aria-label="4 of 7: InkBuddy">
             <div class="p-media">
               <img src="inkbuddy.webp" alt="InkBuddy circling the wrong step of a handwritten algebra problem and writing the fix in red" loading="lazy" decoding="async"><video muted loop playsinline preload="none"><source src="inkbuddy.mp4" type="video/mp4"></video>
             </div>
@@ -476,7 +479,7 @@
             </div>
           </article>
 
-          <article class="slide" aria-roledescription="slide" aria-label="4 of 6: Mycelium">
+          <article class="slide" aria-roledescription="slide" aria-label="5 of 7: Mycelium">
             <div class="p-media contain">
               <img src="mycelium.png" alt="Mycelium landing page" loading="lazy" decoding="async">
             </div>
@@ -489,7 +492,7 @@
             </div>
           </article>
 
-          <article class="slide" aria-roledescription="slide" aria-label="5 of 6: Antibiotic resistance predictor">
+          <article class="slide" aria-roledescription="slide" aria-label="6 of 7: Antibiotic resistance predictor">
             <div class="p-media">
               <img src="microbe.webp" alt="Antibiotic resistance predictor" loading="lazy" decoding="async">
             </div>
@@ -502,7 +505,7 @@
             </div>
           </article>
 
-          <article class="slide" aria-roledescription="slide" aria-label="6 of 6: Kyoto exchange pipeline">
+          <article class="slide" aria-roledescription="slide" aria-label="7 of 7: Kyoto exchange pipeline">
             <div class="p-media">
               <img src="japan.webp" alt="Kyoto exchange pipeline" loading="lazy" decoding="async">
             </div>
@@ -528,12 +531,13 @@
     </div>
 
     <div class="strip" id="strip" aria-label="Jump to a project">
-      <button type="button"><span class="n">01</span><span class="t">Mocean</span></button>
-      <button type="button"><span class="n">02</span><span class="t">Pod</span></button>
-      <button type="button"><span class="n">03</span><span class="t">InkBuddy</span></button>
-      <button type="button"><span class="n">04</span><span class="t">Mycelium</span></button>
-      <button type="button"><span class="n">05</span><span class="t">Resistance predictor</span></button>
-      <button type="button"><span class="n">06</span><span class="t">Kyoto pipeline</span></button>
+      <button type="button"><span class="n">01</span><span class="t">Pufferfish</span></button>
+      <button type="button"><span class="n">02</span><span class="t">Mocean</span></button>
+      <button type="button"><span class="n">03</span><span class="t">Pod</span></button>
+      <button type="button"><span class="n">04</span><span class="t">InkBuddy</span></button>
+      <button type="button"><span class="n">05</span><span class="t">Mycelium</span></button>
+      <button type="button"><span class="n">06</span><span class="t">Resistance predictor</span></button>
+      <button type="button"><span class="n">07</span><span class="t">Kyoto pipeline</span></button>
     </div>
   </section>
 
@@ -658,7 +662,6 @@
   // keeps animating. The mountain stays put; a blurred, tinted copy fades in behind the content.
   const nav = document.getElementById('nav');
   const wrap = document.getElementById('name-wrap');
-  const note = document.getElementById('name-note');
   const cue = document.getElementById('scroll-cue');
   const frame = document.querySelector('.frame');
   const dim = document.getElementById('sky-dim');
@@ -682,7 +685,7 @@
     wrap.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`;
     wrap.classList.toggle('docked', t > 0.98);
     const fade = String(clamp01(1 - t * 1.8));
-    note.style.opacity = fade; cue.style.opacity = fade;
+    cue.style.opacity = fade;
     corners = corners || frame.querySelector('.boil-corners');
     if (corners) corners.style.opacity = fade;
     nav.classList.toggle('scrolled', t > 0.9);
@@ -751,7 +754,7 @@
   let cur = 0, onScreen = false, dragX = 0;
 
   const rel = new Array(n).fill(null);
-  // Signed distance from the centered slide, wrapping both ways: with 6 slides, -2..3.
+  // Signed distance from the centered slide, wrapping both ways: with 7 slides, -3..3.
   function relOf(k) { let r = ((k - cur) % n + n) % n; if (r > n / 2) r -= n; return r; }
   function place(extra) {
     const w = slides[0].offsetWidth;
